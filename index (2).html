@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tienda de Diamantes Free Fire</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(circle at 50% 0,#14285c,#060914 420px) #060914;color:#f2f7ff;padding:0 12px 120px;min-height:100vh}
+main{max-width:640px;margin:auto}
+header{padding:12px 2px;font-weight:900;letter-spacing:.02em}header span{color:#38d6ff}
+.hero{position:relative;overflow:hidden;border-radius:18px;border:1px solid #2b4a9a;background:linear-gradient(120deg,#0d1b4a,#3420a0 60%,#0b6fb8);padding:22px 16px;text-align:center}
+.hero img{display:block;width:100%;border-radius:12px;margin-bottom:12px}
+h1{margin:0;font-size:clamp(1.9rem,9vw,3rem);line-height:1.05;font-style:italic;font-weight:900}
+.hero p{margin:8px 0 0;color:#cfe6ff}
+.sec{background:#0d142b;border:1px solid #223058;border-radius:16px;padding:14px;margin-top:14px}
+h2{font-size:1rem;margin:0 0 10px}
+.juego{display:inline-block;border:2px solid #38d6ff;border-radius:14px;padding:12px 22px;font-weight:800;background:#112a5c;text-align:center}
+input{width:100%;padding:13px;border-radius:10px;border:1px solid #3a4c80;background:#070b18;color:#fff;font-size:1rem}
+.tarjetas{display:grid;gap:10px;grid-template-columns:repeat(2,1fr)}
+.pack{position:relative;background:linear-gradient(170deg,#18295a,#0a1024);border:2px solid #263766;border-radius:14px;padding:16px 6px 12px;color:inherit;font:inherit;text-align:center;cursor:pointer}
+.pack svg,.pack img{display:block;width:100%;height:80px;object-fit:contain}
+.pack b{display:block;margin:4px 0;font-size:1rem}
+.pack span{color:#38d6ff;font-weight:900;font-size:1.05rem}
+.pack[aria-pressed=true]{border-color:#38d6ff;box-shadow:0 0 16px #1f7bff99}
+.pack[aria-pressed=true]::after{content:"✓";position:absolute;top:6px;right:9px;color:#38d6ff;font-weight:900}
+.pack em{position:absolute;top:-9px;right:8px;background:#ffd23f;color:#211600;border-radius:6px;padding:2px 7px;font-size:.65rem;font-style:normal;font-weight:900}
+.pack:disabled{opacity:.55}
+button.b{width:100%;padding:15px;margin:8px 0 0;border:0;border-radius:12px;background:linear-gradient(90deg,#1f7bff,#38d6ff);color:#04101f;font-weight:800;font-size:1.05rem}
+button.b:disabled{opacity:.45}
+button.s{background:#243257;color:#fff}
+#barra{position:fixed;left:0;right:0;bottom:0;background:#0b1022;border-top:2px solid #38d6ff;padding:8px 16px calc(8px + env(safe-area-inset-bottom,0px));text-align:center}
+#barra b{color:#38d6ff}
+dialog{width:min(94vw,440px);max-height:92vh;background:#0d142b;color:inherit;border:1px solid #38d6ff;border-radius:18px;padding:16px}
+dialog::backdrop{background:#000c}
+.x{float:right;background:none;border:0;color:#fff;font-size:1.4rem}
+.nequi{font-size:1.8rem;font-weight:900;margin:6px 0}
+.caja{background:#10162a;border:1px solid #243257;border-radius:12px;padding:12px;margin-top:10px}
+[hidden]{display:none!important}
+footer{font-size:.82rem;color:#93a3c4;margin:22px 0}
+</style>
+</head>
+<body>
+<main>
+<header>💎 RECARGAS <span>GG</span></header>
+<div class="hero">
+  <img src="portada.jpg" alt="" onerror="this.remove()">
+  <h1>Tienda de Diamantes Free Fire</h1>
+  <p>Recarga online · Colombia 🇨🇴 · Pago por Nequi</p>
+</div>
+<p id="aviso" class="caja" role="status">Cargando…</p>
+<div class="sec"><h2>Selecciona tu juego</h2><div class="juego">🔥 Free Fire</div></div>
+<div class="sec" id="paso2"><h2>Tu ID de jugador</h2><input id="jugador" inputmode="numeric" maxlength="15" placeholder="Ej. 123456789" aria-label="ID de jugador"></div>
+<div class="sec"><h2>Elige tu paquete de diamantes</h2><div id="catalogo" class="tarjetas"></div></div>
+<div id="barra" hidden><div id="resumen"></div><button id="ir" class="b" type="button">Recargar y pagar</button></div>
+<dialog id="compra">
+  <button class="x" type="button" aria-label="Cerrar" onclick="this.closest('dialog').close()">✕</button>
+  <h2>Completa tu compra</h2>
+  <p>Valor a pagar: <b id="total"></b></p>
+  <div class="caja"><h2>1. Paga con Nequi a</h2><p class="nequi" id="numero"></p><button id="copiar" class="b s" type="button">Copiar número</button></div>
+  <div class="caja"><h2>2. Sube tu comprobante (opcional)</h2><input id="archivo" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"></div>
+  <button id="enviar" class="b" type="button" disabled>Registrar pedido</button>
+  <p id="resultado" class="caja" role="status" hidden></p>
+</dialog>
+<footer>Usamos tu ID y tu comprobante solo para verificar el pedido. Nunca te pediremos claves. Tienda independiente, sin relación con Garena.</footer>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const pesos=n=>'$'+Number(n).toLocaleString('es-CO')+' COP';
+const joya=(x,y,e)=>'<g transform="translate('+x+' '+y+') scale('+e+')"><path d="M5 0h14l5 7-12 14L0 7z" fill="#38d6ff" stroke="#e8fbff"/><path d="M0 7h24M8 7l4 14 4-14" fill="none" stroke="#e8fbff"/></g>';
+const tonos=['#8a5a2b','#8a5a2b','#3f6fb5','#3f6fb5','#7a3fc0','#7a3fc0','#c08a12','#c08a12'];
+const sitios=[[38,14],[21,19],[55,19],[30,4],[48,3],[12,27],[66,27],[39,24]];
+const gema=n=>{const c=tonos[n-1];return '<svg viewBox="0 0 100 72" aria-hidden="true"><path d="M14 38L22 14h56l8 24z" fill="'+c+'" opacity=".55" stroke="#ffd23f" stroke-width="2"/>'+sitios.slice(0,n).map(p=>joya(p[0],p[1],1)).join('')+'<rect x="14" y="40" width="72" height="28" rx="5" fill="'+c+'" stroke="#ffd23f" stroke-width="3"/><path d="M28 40v28M72 40v28" stroke="#ffd23f" stroke-width="3"/><rect x="43" y="44" width="14" height="14" rx="3" fill="#ffd23f"/><circle cx="50" cy="51" r="2.5" fill="#3a2600"/></svg>';};
+let db=null,elegido=null;
+function revisar(){ $('enviar').disabled=!(db&&elegido&&/^\d{6,15}$/.test($('jugador').value)); }
+function pintar(lista){
+  $('catalogo').innerHTML='';
+  lista.forEach(p=>{
+    const b=document.createElement('button');
+    b.type='button';b.className='pack';b.setAttribute('aria-pressed','false');
+    b.innerHTML=(p.diamantes===572?'<em>🔥 Más popular</em>':p.diamantes===5600?'<em>Mejor valor</em>':'')+gema(Math.min(8,lista.indexOf(p)+1))+'<b></b><span></span>';
+    b.querySelector('b').textContent=p.diamantes.toLocaleString('es-CO')+' diamantes';
+    b.querySelector('span').textContent=p.precio>0?pesos(p.precio):'Precio por definir';
+    b.disabled=!(p.precio>0);
+    b.onclick=()=>{elegido=p;document.querySelectorAll('.pack').forEach(x=>x.setAttribute('aria-pressed',x===b));$('total').textContent=pesos(p.precio);$('resumen').innerHTML='';$('resumen').append(p.diamantes.toLocaleString('es-CO')+' diamantes · ',Object.assign(document.createElement('b'),{textContent:pesos(p.precio)}));$('barra').hidden=false;revisar();};
+    const foto=new Image();foto.alt='';foto.onload=()=>b.querySelector('svg').replaceWith(foto);foto.src='caja'+(lista.indexOf(p)+1)+'.png';
+    $('catalogo').appendChild(b);
+  });
+}
+const ejemplo=[{diamantes: 110, precio: 3000}, {diamantes: 341, precio: 8500}, {diamantes: 572, precio: 14500}, {diamantes: 1166, precio: 29000}, {diamantes: 2395, precio: 95000}, {diamantes: 5600, precio: 130000}, {diamantes: 10000, precio: 240000}, {diamantes: 15000, precio: 350000}];
+async function cargar(){
+  const c=window.CONFIG||{};
+  if(!c.url||!c.clave||!window.supabase){pintar(ejemplo);$('aviso').textContent='La tienda aún no está recibiendo pedidos. No hagas pagos todavía.';return;}
+  const cli=supabase.createClient(c.url,c.clave);
+  const {data,error}=await cli.from('paquetes').select('*').eq('activo',true).order('diamantes');
+  if(error){pintar(ejemplo);$('aviso').textContent='No pudimos cargar la tienda. No pagues todavía; intenta más tarde. (Detalle: '+error.message+')';return;}
+  db=cli;pintar(data);$('aviso').hidden=true;revisar();
+}
+$('ir').onclick=()=>{
+  if(!/^\d{6,15}$/.test($('jugador').value)){$('paso2').scrollIntoView({behavior:'smooth'});$('jugador').focus({preventScroll:true});$('jugador').placeholder='Primero escribe tu ID';return;}
+  if(!db){$('aviso').hidden=false;$('aviso').scrollIntoView();return;}
+  $('numero').textContent=numero();$('resultado').hidden=true;revisar();$('compra').showModal();
+};
+$('jugador').oninput=()=>{$('jugador').value=$('jugador').value.replace(/\D/g,'');revisar();};
+const numero=()=>atob('MzI0MjU4NzU5NA==');
+$('copiar').onclick=async()=>{try{await navigator.clipboard.writeText(numero());$('copiar').textContent='Número copiado';}catch(e){$('copiar').textContent='Mantén el dedo sobre el número para copiarlo';}};
+$('enviar').onclick=async()=>{
+  const r=$('resultado'),f=$('archivo').files[0];
+  const decir=t=>{r.hidden=false;r.textContent=t;};
+  if(f&&(f.size>5*1024*1024||!/^(image\/(jpeg|png|webp)|application\/pdf)$/.test(f.type)))return decir('El comprobante debe ser JPG, PNG, WEBP o PDF y pesar menos de 5 MB.');
+  $('enviar').disabled=true;decir('Registrando tu pedido…');
+  try{
+    let ruta=null;
+    if(f){
+      ruta=crypto.randomUUID();
+      const s=await db.storage.from('comprobantes').upload(ruta,f,{contentType:f.type});
+      if(s.error)throw s.error;
+    }
+    const {data,error}=await db.rpc('crear_pedido',{p_paquete:elegido.id,p_jugador:$('jugador').value,p_comprobante:ruta,p_precio:elegido.precio});
+    if(error)throw error;
+    decir('Pedido registrado con el código '+data+'. Está PENDIENTE: todavía no hemos verificado tu pago. Guarda este código y tu comprobante.');
+    $('archivo').value='';$('jugador').value='';
+  }catch(e){decir('No se pudo registrar el pedido. Si ya pagaste, no pagues otra vez: guarda tu comprobante, recarga la página e inténtalo de nuevo. (Detalle: '+(e.message||e)+')');revisar();}
+};
+cargar();
+</script>
+</body>
+</html>
