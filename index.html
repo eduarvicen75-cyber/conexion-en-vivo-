@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101827">
+  <title>Conexión en vivo</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, -apple-system, Segoe UI, sans-serif; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: #101827; color: #f8fafc; display: grid; place-items: center; padding: 22px; }
+    main { width: min(100%, 760px); background: #172235; border: 1px solid #2b3b54; border-radius: 22px; padding: 24px; box-shadow: 0 18px 60px #0005; }
+    h1 { margin: 0 0 8px; font-size: clamp(1.7rem, 5vw, 2.3rem); }
+    p { color: #cbd5e1; line-height: 1.5; }
+    .notice { background: #332b18; border: 1px solid #8a6d2c; border-radius: 12px; padding: 12px 14px; color: #ffedb5; font-size: .94rem; }
+    .video-wrap { background: #080d16; border-radius: 16px; overflow: hidden; margin: 18px 0; min-height: 220px; display: grid; place-items: center; }
+    video { width: 100%; max-height: 58vh; display: block; background: #080d16; }
+    .placeholder { padding: 36px 14px; text-align: center; color: #94a3b8; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0; }
+    button { border: 0; border-radius: 12px; padding: 12px 16px; font-weight: 700; font-size: 1rem; color: #07111f; background: #7dd3fc; cursor: pointer; }
+    button.secondary { color: #e2e8f0; background: #334155; }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    input { width: 100%; min-width: 0; border: 1px solid #475569; border-radius: 10px; padding: 12px; background: #0f172a; color: white; font-size: .95rem; }
+    label { display: block; margin: 14px 0 7px; font-weight: 650; }
+    .link-row { display: flex; gap: 8px; align-items: center; }
+    .link-row input { flex: 1; }
+    #status { min-height: 1.5em; color: #bae6fd; }
+    small { color: #94a3b8; display: block; margin-top: 16px; line-height: 1.5; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Conexión en vivo</h1>
+  <p>Comparte tu cámara o pantalla con otra persona mediante un enlace.</p>
+  <div class="notice">Privacidad: comparte el enlace solo con alguien de confianza. Cualquier persona que tenga el enlace podría intentar conectarse. La cámara o pantalla solo se comparte después de que tú pulses un botón y aceptes el permiso del navegador.</div>
+
+  <section id="host">
+    <h2>Compartir cámara o pantalla</h2>
+    <div class="actions">
+      <button id="cameraBtn">Activar cámara</button>
+      <button id="screenBtn" class="secondary">Compartir pantalla</button>
+      <button id="stopBtn" class="secondary" disabled>Detener</button>
+    </div>
+    <label for="shareLink">Tu enlace para compartir</label>
+    <div class="link-row">
+      <input id="shareLink" readonly placeholder="Activa cámara o pantalla para crear el enlace">
+      <button id="copyBtn" class="secondary" disabled>Copiar</button>
+    </div>
+    <div class="video-wrap">
+      <video id="localVideo" autoplay playsinline muted hidden></video>
+      <div id="localPlaceholder" class="placeholder">Tu vista previa aparecerá aquí.</div>
+    </div>
+  </section>
+
+  <section id="viewer" hidden>
+    <h2>Ver transmisión</h2>
+    <p>Cuando la persona que comparte haya iniciado su cámara o pantalla, pulsa conectar.</p>
+    <div class="actions"><button id="connectBtn">Conectar</button></div>
+    <div class="video-wrap">
+      <video id="remoteVideo" autoplay playsinline controls hidden></video>
+      <div id="remotePlaceholder" class="placeholder">Esperando la transmisión…</div>
+    </div>
+  </section>
+  <p id="status" role="status">Preparado.</p>
+  <small>La conexión de vídeo usa WebRTC. Se necesita internet y un navegador moderno. La cámara y la pantalla requieren HTTPS; GitHub Pages proporciona HTTPS. Esta versión usa el servicio público de señalización de PeerJS para iniciar la conexión.</small>
+</main>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const room = new URLSearchParams(location.search).get('room');
+  const hostSection = $('host'), viewerSection = $('viewer');
+  const status = $('status');
+  let peer = null, localStream = null, currentCall = null;
+
+  function say(message) { status.textContent = message; }
+  function makePeer() {
+    if (typeof Peer === 'undefined') throw new Error('No se pudo cargar PeerJS. Revisa tu conexión a internet.');
+    return new Peer();
+  }
+  function stopTracks() {
+    if (localStream) localStream.getTracks().forEach(track => track.stop());
+    localStream = null;
+    $('localVideo').srcObject = null;
+    $('localVideo').hidden = true;
+    $('localPlaceholder').hidden = false;
+    $('stopBtn').disabled = true;
+  }
+  function startSharing(stream) {
+    localStream = stream;
+    $('localVideo').srcObject = stream;
+    $('localVideo').hidden = false;
+    $('localPlaceholder').hidden = true;
+    $('stopBtn').disabled = false;
+    peer = makePeer();
+    peer.on('open', id => {
+      const link = `${location.origin}${location.pathname}?room=${encodeURIComponent(id)}`;
+      $('shareLink').value = link;
+      $('copyBtn').disabled = false;
+      say('Listo. Envía el enlace a la persona con quien quieres compartir.');
+    });
+    peer.on('call', call => {
+      if (!localStream) { call.close(); return; }
+      currentCall = call;
+      call.answer(localStream);
+      call.on('close', () => say('La otra persona se desconectó.'));
+      call.on('error', () => say('Se perdió la conexión. Intenta de nuevo.'));
+      say('Una persona se está conectando.');
+    });
+    peer.on('error', err => say('Error de conexión: ' + (err.type || err.message || 'desconocido')));
+    say('Preparando el enlace…');
+  }
+  async function startCamera() {
+    try {
+      if (peer) peer.destroy();
+      stopTracks();
+      const stream = await navigator.mediaDevices.getUserMedia({video: true, audio: true});
+      startSharing(stream);
+    } catch (e) { say('No se pudo activar la cámara/micrófono: ' + e.message); }
+  }
+  async function startScreen() {
+    try {
+      if (peer) peer.destroy();
+      stopTracks();
+      const stream = await navigator.mediaDevices.getDisplayMedia({video: true, audio: true});
+      stream.getVideoTracks()[0].addEventListener('ended', () => { stopTracks(); say('Dejaste de compartir la pantalla.'); });
+      startSharing(stream);
+    } catch (e) { say('No se pudo compartir la pantalla: ' + e.message); }
+  }
+  $('cameraBtn').addEventListener('click', startCamera);
+  $('screenBtn').addEventListener('click', startScreen);
+  $('stopBtn').addEventListener('click', () => {
+    if (currentCall) currentCall.close();
+    if (peer) peer.destroy();
+    peer = null; currentCall = null; stopTracks();
+    $('shareLink').value = ''; $('copyBtn').disabled = true;
+    say('Transmisión detenida.');
+  });
+  $('copyBtn').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText($('shareLink').value); say('Enlace copiado.'); }
+    catch (_) { $('shareLink').select(); say('Selecciona y copia el enlace.'); }
+  });
+
+  if (room) {
+    hostSection.hidden = true;
+    viewerSection.hidden = false;
+    $('connectBtn').addEventListener('click', () => {
+      try {
+        if (peer) peer.destroy();
+        peer = makePeer();
+        peer.on('open', () => {
+          say('Buscando la transmisión…');
+          const call = peer.call(room, new MediaStream());
+          currentCall = call;
+          call.on('stream', stream => {
+            $('remoteVideo').srcObject = stream;
+            $('remoteVideo').hidden = false;
+            $('remotePlaceholder').hidden = true;
+            say('Conectado.');
+          });
+          call.on('close', () => say('La transmisión terminó.'));
+          call.on('error', () => say('No se pudo conectar. Comprueba que la otra persona esté compartiendo.'));
+        });
+        peer.on('error', err => say('Error de conexión: ' + (err.type || err.message || 'desconocido')));
+      } catch (e) { say(e.message); }
+    });
+  }
+  window.addEventListener('beforeunload', () => {
+    if (localStream) localStream.getTracks().forEach(t => t.stop());
+    if (peer) peer.destroy();
+  });
+})();
+</script>
+</body>
+</html>
