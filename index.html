@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Videollamada: compartir mi cámara</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,700;12..96,800&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;font-family:system-ui,sans-serif}
 body{margin:0;background:#101827;color:#f8fafc;padding:18px;transition:background .3s}
@@ -41,19 +42,43 @@ canvas{background:#0f172a;border-radius:12px;max-width:100%;touch-action:none}
 #cronometro{font-weight:700;color:#94a3b8;margin:6px 0}
 .ajustes{display:flex;gap:8px;align-items:center;margin:10px 0}
 .ajustes label{font-size:.9rem;color:#94a3b8;flex:1}
+
+/* Portada nueva */
+:root{font-family:"Bricolage Grotesque",system-ui,sans-serif}
+body{background:#211251;min-height:100vh}
+button,input{font-family:inherit}
+button{background:#ffd23f;color:#211251;border-radius:999px}
+button.secundario{background:#3d2b7a;color:#fff}
+button.peligro{background:#e0294f;color:#fff}
+input:not([type=color]){background:#fff;color:#211251;border:0;border-radius:14px;margin-top:6px}
+.fila button{border-radius:14px}
+.portada{text-align:center;margin:0 0 18px}
+.burbujas{position:relative;height:170px;max-width:300px;margin:0 auto}
+.burbujas span{position:absolute;display:grid;place-items:center;font-size:3.4rem;width:130px;height:130px}
+.yo{left:28px;top:8px;background:#ff5c7a;border-radius:50% 50% 8px 50%;transform:rotate(-6deg)}
+.tu{right:28px;top:32px;background:#3ee6c1;border-radius:50% 50% 50% 8px;transform:rotate(6deg)}
+.portada h1{font-size:clamp(2.8rem,14vw,4.6rem);font-weight:800;line-height:.95;letter-spacing:-.02em;margin:8px 0 12px}
+.portada p{margin:0 auto;max-width:32ch;font-size:1.1rem;color:#e4dcff}
+#invitado h1{font-size:2.2rem;line-height:1.05;text-align:center}
+.aviso{background:#fff3c4;color:#2b1d00;border:0;border-radius:18px;padding:16px}
+.ajustes input[type=color]{width:64px;flex:none}
+summary{cursor:pointer;background:#3d2b7a;border-radius:999px;padding:14px;text-align:center;font-weight:700}
 </style>
 </head>
 <body>
 <div id="toastReaccion"></div>
 <main>
 <section id="dueno">
-  <h1>Ver la cámara de un invitado</h1>
-  <p>Crea un enlace y envíalo. Solo verás la cámara si la otra persona acepta. Deja esta página abierta.</p>
+  <header class="portada">
+    <div class="burbujas" aria-hidden="true"><span class="yo">😄</span><span class="tu">👋</span></div>
+    <h1>Conexión en vivo</h1>
+    <p>Invita a alguien a mostrarte su cámara. Tú envías el enlace, esa persona decide si acepta. Deja esta página abierta.</p>
+  </header>
   <label for="miNombreDueno">Tu nombre (opcional)</label>
   <input id="miNombreDueno" maxlength="24" placeholder="Ej: Eduardo">
   <div class="ajustes">
     <label for="colorDueno">Color de fondo de tu pantalla</label>
-    <input id="colorDueno" type="color" value="#101827">
+    <input id="colorDueno" type="color" value="#211251">
   </div>
   <button id="crear">Crear enlace</button>
   <div id="caja" hidden>
@@ -74,7 +99,7 @@ canvas{background:#0f172a;border-radius:12px;max-width:100%;touch-action:none}
   <input id="miNombreInvitado" maxlength="24" placeholder="Ej: Ana">
   <div class="ajustes">
     <label for="colorInvitado">Color de fondo de tu pantalla</label>
-    <input id="colorInvitado" type="color" value="#101827">
+    <input id="colorInvitado" type="color" value="#211251">
   </div>
   <button id="aceptar">Acepto compartir mi cámara y micrófono</button>
   <button id="cambiarCamara" class="secundario" hidden>Cambiar cámara (frontal/trasera)</button>
@@ -108,7 +133,8 @@ canvas{background:#0f172a;border-radius:12px;max-width:100%;touch-action:none}
   </div>
 </section>
 <section id="gusano" hidden>
-  <h2>Juego de la serpiente</h2>
+  <details>
+  <summary>🐍 Jugar a la serpiente</summary>
   <p>Cada quien juega en su propio teléfono. Usa los botones o desliza el dedo sobre el tablero.</p>
   <p id="gusanoEstado">Puntos: 0</p>
   <canvas id="lienzo" width="240" height="240"></canvas>
@@ -116,6 +142,7 @@ canvas{background:#0f172a;border-radius:12px;max-width:100%;touch-action:none}
     <span></span><button id="gArriba">▲</button><span></span>
     <button id="gIzq">◀</button><button id="gReiniciar">⟲</button><button id="gDer">▶</button>
   </div>
+  </details>
 </section>
 <p id="estado" role="status"></p>
 </main>
