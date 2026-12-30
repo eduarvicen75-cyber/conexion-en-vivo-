@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Videollamada: compartir mi cámara</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif}
+body{margin:0;background:#101827;color:#f8fafc;padding:18px}
+main{max-width:600px;margin:auto}
+p{line-height:1.5}
+button{display:block;width:100%;margin:10px 0;padding:16px;border:0;border-radius:12px;font-size:1.05rem;font-weight:700;background:#7dd3fc;color:#07111f}
+button:disabled{opacity:.5}
+input{width:100%;box-sizing:border-box;padding:12px;font-size:1rem}
+video{width:100%;background:#000;border-radius:12px;margin-top:12px}
+.aviso{background:#332b18;border:1px solid #8a6d2c;border-radius:12px;padding:12px}
+#estado{font-weight:700;color:#bae6fd}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<section id="dueno">
+  <h1>Ver la cámara de un invitado</h1>
+  <p>Crea un enlace y envíalo. Solo verás la cámara si la otra persona acepta. Deja esta página abierta.</p>
+  <button id="crear">Crear enlace</button>
+  <div id="caja" hidden>
+    <input id="enlace" readonly>
+    <button id="enviar">Enviar por WhatsApp</button>
+  </div>
+  <video id="remoto" autoplay playsinline controls hidden></video>
+</section>
+<section id="invitado" hidden>
+  <h1>Te piden ver tu cámara</h1>
+  <p class="aviso">Si aceptas, <b>la persona que te envió este enlace verá tu cámara y escuchará tu micrófono en vivo</b>. Acepta solo si la conoces y confías en ella. Puedes detenerlo cuando quieras o cerrar esta página.</p>
+  <button id="aceptar">Acepto compartir mi cámara y micrófono</button>
+  <button id="detener" hidden>DETENER</button>
+  <video id="local" autoplay playsinline muted hidden></video>
+</section>
+<p id="estado" role="status"></p>
+</main>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const sala = new URLSearchParams(location.search).get('ver');
+const decir = t => $('estado').textContent = t;
+let peer = null, stream = null, llamada = null;
+
+function nuevoPeer() {
+  if (typeof Peer === 'undefined') { decir('No se pudo cargar la página. Revisa tu internet y recarga.'); return null; }
+  const p = new Peer();
+  p.on('disconnected', () => { if (!p.destroyed) p.reconnect(); });
+  p.on('error', e => decir('Error de conexión (' + e.type + '). Recarga la página.'));
+  return p;
+}
+
+// Quien envía el enlace
+$('crear').onclick = () => {
+  peer = nuevoPeer();
+  if (!peer) return;
+  $('crear').disabled = true;
+  decir('Creando enlace…');
+  peer.on('open', id => {
+    $('enlace').value = location.origin + location.pathname + '?ver=' + id;
+    $('caja').hidden = false;
+    decir('Envía el enlace y vuelve a esta página.');
+  });
+  peer.on('call', c => {
+    if (llamada && llamada.open) { c.close(); return; }
+    llamada = c;
+    c.answer();
+    c.on('stream', s => {
+      $('remoto').srcObject = s;
+      $('remoto').hidden = false;
+      $('remoto').play().catch(() => decir('Toca el botón de reproducir en el video.'));
+      decir('Conectado.');
+    });
+    c.on('close', () => { $('remoto').hidden = true; decir('La otra persona detuvo la cámara.'); });
+  });
+};
+$('enviar').onclick = () => {
+  const texto = 'Quiero ver tu cámara en vivo. Si estás de acuerdo, abre este enlace y acepta: ' + $('enlace').value;
+  window.open('https://wa.me/?text=' + encodeURIComponent(texto), '_blank');
+};
+
+// Quien recibe el enlace
+function parar(mensaje) {
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  if (peer) peer.destroy();
+  stream = peer = null;
+  $('local').hidden = $('detener').hidden = true;
+  $('aceptar').hidden = false;
+  $('aceptar').disabled = false;
+  decir(mensaje);
+}
+$('aceptar').onclick = async () => {
+  $('aceptar').disabled = true;
+  try { stream = await navigator.mediaDevices.getUserMedia({video: true, audio: true}); }
+  catch (e) { parar('No se activó la cámara. Debes tocar "Permitir". Si usas WhatsApp, abre el enlace en Chrome.'); return; }
+  $('local').srcObject = stream;
+  $('local').hidden = $('detener').hidden = false;
+  $('aceptar').hidden = true;
+  decir('Conectando…');
+  peer = nuevoPeer();
+  if (!peer) { parar('No se pudo conectar.'); return; }
+  peer.on('open', () => {
+    const c = peer.call(sala, stream);
+    c.on('close', () => parar('Se terminó la conexión. Tu cámara está apagada.'));
+    decir('🔴 EN VIVO: tu cámara y micrófono se están compartiendo.');
+  });
+  peer.on('error', () => parar('No se pudo conectar. Pide un enlace nuevo. Tu cámara está apagada.'));
+};
+$('detener').onclick = () => parar('Cámara apagada.');
+
+if (sala) { $('dueno').hidden = true; $('invitado').hidden = false; }
+</script>
+</body>
+</html>
