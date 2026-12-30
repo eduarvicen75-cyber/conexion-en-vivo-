@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Administrador</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:#07080f;color:#f2f7ff;padding:16px}
+main{max-width:860px;margin:auto}
+h1{font-size:clamp(2rem,9vw,3.4rem);line-height:1;font-style:italic;font-weight:900;margin:8px 0;color:#ffd23f}
+h2{margin:24px 0 10px}
+p{line-height:1.5}
+.tarjetas{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.caja,.pack{background:#10162a;border:2px solid #243257;border-radius:14px;padding:14px}
+.pack{color:inherit;font:inherit;text-align:center;cursor:pointer}
+.pack[aria-pressed=true]{border-color:#ffd23f;background:#112a5c}
+.pack svg{width:64px;height:64px}
+.pack b{display:block;font-size:1.2rem}
+.pack span{color:#ffd23f;font-weight:800}
+.pack:disabled{opacity:.55;cursor:default}
+input,select{width:100%;padding:13px;margin:6px 0 12px;border-radius:10px;border:1px solid #3a4c80;background:#fff;color:#111;font-size:1rem}
+input[type=checkbox]{width:auto}
+button.b{width:100%;padding:15px;margin:6px 0;border:0;border-radius:10px;background:linear-gradient(90deg,#1f7bff,#38d6ff);color:#04101f;font-weight:800;font-size:1.05rem;cursor:pointer}
+button.b:disabled{opacity:.45}
+button.s{background:#243257;color:#fff}
+.nequi{font-size:1.8rem;font-weight:900;letter-spacing:.04em}
+[hidden]{display:none!important}
+footer{font-size:.85rem;color:#93a3c4;margin:28px 0}
+</style>
+</head>
+<body>
+<main>
+<h1>Administrador</h1>
+<p id="msg" class="caja" role="status" hidden></p>
+<section id="login">
+  <input id="correo" type="email" placeholder="Correo" autocomplete="username">
+  <input id="clave" type="password" placeholder="Contraseña" autocomplete="current-password">
+  <button id="entrar" class="b">Entrar</button>
+</section>
+<section id="panel" hidden>
+  <button id="salir" class="b s">Cerrar sesión</button>
+  <h2>Pedidos</h2>
+  <select id="filtro"><option value="">Todos</option><option>pendiente</option><option>aprobado</option><option>rechazado</option></select>
+  <button id="actualizar" class="b s">Actualizar</button>
+  <div id="pedidos" class="tarjetas"></div>
+  <h2>Precios y diamantes</h2>
+  <div id="paquetes" class="tarjetas"></div>
+</section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const c=window.CONFIG||{};
+const db=c.url&&c.clave&&window.supabase?supabase.createClient(c.url,c.clave):null;
+const decir=t=>{$('msg').hidden=!t;$('msg').textContent=t;};
+const nodo=(tag,txt,cls)=>{const n=document.createElement(tag);if(txt!=null)n.textContent=txt;if(cls)n.className=cls;return n;};
+async function pedidos(){
+  let q=db.from('pedidos').select('*').order('creado',{ascending:false}).limit(200);
+  if($('filtro').value)q=q.eq('estado',$('filtro').value);
+  const {data,error}=await q;
+  if(error)return decir('No se pudieron leer los pedidos.');
+  const cont=$('pedidos');cont.innerHTML='';
+  if(!data.length)cont.append(nodo('p','No hay pedidos.'));
+  data.forEach(p=>{
+    const d=nodo('div',null,'caja');
+    [p.codigo+' · '+p.estado.toUpperCase(),'ID jugador: '+p.jugador,p.diamantes+' diamantes · $'+p.precio.toLocaleString('es-CO'),new Date(p.creado).toLocaleString('es-CO')].forEach(t=>d.append(nodo('p',t)));
+    if(p.comprobante){
+      const v=nodo('button','Ver comprobante','b s');
+      v.onclick=async()=>{
+        const r=await db.storage.from('comprobantes').createSignedUrl(p.comprobante,120);
+        if(r.error)return decir('No se pudo abrir el comprobante.');
+        const a=nodo('a','Toca aquí para abrirlo (vence en 2 minutos)');a.href=r.data.signedUrl;a.target='_blank';a.rel='noopener';a.style.color='#ffd23f';v.replaceWith(a);
+      };
+      d.append(v);
+    }else d.append(nodo('p','Sin comprobante'));
+    ['aprobado','rechazado','pendiente'].forEach(e=>{
+      if(e===p.estado)return;
+      const b=nodo('button','Marcar '+e,'b'+(e==='aprobado'?'':' s'));
+      b.onclick=async()=>{const r=await db.from('pedidos').update({estado:e}).eq('id',p.id);decir(r.error?'No se pudo guardar.':'');pedidos();};
+      d.append(b);
+    });
+    cont.append(d);
+  });
+}
+async function paquetes(){
+  const {data,error}=await db.from('paquetes').select('*').order('id');
+  if(error)return decir('No se pudo leer el catálogo.');
+  const cont=$('paquetes');cont.innerHTML='';
+  data.forEach(p=>{
+    const d=nodo('div',null,'caja');
+    const campo=(t,v)=>{const l=nodo('label',t),i=nodo('input');i.type='number';i.min=0;i.value=v;l.append(i);d.append(l);return i;};
+    const di=campo('Diamantes',p.diamantes),pr=campo('Precio (COP)',p.precio);
+    const l=nodo('label',' Visible en la tienda'),a=nodo('input');a.type='checkbox';a.checked=p.activo;l.prepend(a);d.append(l);
+    const g=nodo('button','Guardar','b');
+    g.onclick=async()=>{const r=await db.from('paquetes').update({diamantes:+di.value,precio:+pr.value,activo:a.checked}).eq('id',p.id);decir(r.error?'No se pudo guardar. Revisa los números.':'Guardado.');};
+    d.append(g);cont.append(d);
+  });
+}
+async function mostrar(){
+  const {data}=await db.auth.getSession();
+  if(!data.session){$('login').hidden=false;$('panel').hidden=true;return;}
+  const r=await db.rpc('es_admin');
+  if(r.data!==true){await db.auth.signOut();return decir('Esta cuenta no es administradora.');}
+  $('login').hidden=true;$('panel').hidden=false;pedidos();paquetes();
+}
+$('entrar').onclick=async()=>{
+  const {error}=await db.auth.signInWithPassword({email:$('correo').value.trim(),password:$('clave').value});
+  $('clave').value='';
+  if(error)return decir('Correo o contraseña incorrectos.');
+  decir('');mostrar();
+};
+$('salir').onclick=async()=>{await db.auth.signOut();location.reload();};
+$('actualizar').onclick=pedidos;$('filtro').onchange=pedidos;
+if(db)mostrar();else{decir('Falta conectar la base de datos.');$('entrar').disabled=true;}
+</script>
+</body>
+</html>
